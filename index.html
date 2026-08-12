@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>word vomit</title>
+<link rel="stylesheet" href="style.css">
+
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#80bd3e">
+
+<!-- iOS "Add to Home Screen" support -->
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="167x167" href="icons/icon-167.png">
+<link rel="apple-touch-icon" sizes="152x152" href="icons/icon-152.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="word vomit">
+</head>
+<body>
+  <div id="splashScreen" class="splash-screen">
+    <div class="splash-content">
+      <h1 class="splash-logo">
+        <span class="splash-logo-word">word</span>
+        <span class="splash-logo-vomit">vomit</span>
+      </h1>
+
+      <div class="splash-mic-wrap">
+        <div class="splash-mic-bg">
+          <img class="splash-mic-union" src="assets/splash-hand-bg-union.svg" alt="">
+          <img class="splash-mic-ellipse" src="assets/splash-hand-bg-ellipse.svg" alt="">
+        </div>
+        <img class="splash-mic-hand" src="assets/splash-mic-hand.png" alt="">
+      </div>
+    </div>
+  </div>
+
+  <div class="bg-blob bg-blob-a" aria-hidden="true"></div>
+  <div class="bg-blob bg-blob-b" aria-hidden="true"></div>
+
+  <div class="app backdrop-active">
+    <header class="topbar at-splash">
+      <div class="logo">
+        <span class="logo-word">word</span>
+        <span class="logo-vomit">vomit</span>
+      </div>
+      <button id="menuBtn" class="icon-btn-plain" aria-label="Open menu">
+        <img src="assets/menu-icon.svg" alt="">
+      </button>
+    </header>
+
+    <div class="notes-feed-wrap backdrop-active">
+      <div id="pullIndicator" class="pull-indicator" aria-hidden="true">
+        <img class="pull-drip" src="assets/splat.png" alt="">
+        <img class="pull-spinner" src="assets/restart-icon.svg" alt="">
+      </div>
+      <main id="notesFeed" class="notes-feed">
+        <ul id="notesList" class="bubble-list"></ul>
+      </main>
+    </div>
+
+    <!-- Shared across the splash, "vomit here", and recording screens — one splat,
+         repositioned/rotated per state (see .record-splat.at-* in style.css) rather
+         than three separate images cross-fading, so it reads as one continuous
+         piece of slime moving through the app instead of independent screens. -->
+    <img id="recordSplat" class="record-splat at-splash" src="assets/record-splat.svg" alt="" aria-hidden="true">
+
+    <!-- Matches Figma "2 - Start Voice Note": shown instead of the ordinary list
+         chrome whenever there are zero notes yet. The splat is the shared
+         #recordSplat above; the button is the real #recordBtn in the composer
+         below (see .composer.at-vomit) — this section only owns the text + arrow. -->
+    <section id="vomitHereScreen" class="vomit-here-screen hidden">
+      <div class="vomit-here-content">
+        <h2 class="vomit-here-heading">
+          <span class="vomit-here-vomit">vomit</span>
+          <span class="vomit-here-here">here</span>
+        </h2>
+        <img class="vomit-here-arrow" src="assets/empty-state-arrow.svg" alt="" aria-hidden="true">
+      </div>
+    </section>
+
+    <footer class="composer at-splash">
+      <canvas id="waveformCanvas" class="waveform-canvas" aria-hidden="true"></canvas>
+      <button id="recordBtn" class="record-btn" aria-label="Start recording" disabled>
+        <span class="blob-back"></span>
+        <span class="blob-front">
+          <img class="record-icon icon-mic" src="assets/mic-icon.svg" alt="">
+          <img class="record-icon icon-stop" src="assets/stop-square-icon.svg" alt="">
+        </span>
+      </button>
+
+      <div id="composerLabelSlot" class="composer-label-slot">
+        <button id="status" type="button" class="composer-label" disabled>Recruiting a robot to judge you…</button>
+        <form id="typeForm" class="type-form">
+          <input id="typeInput" class="type-input" type="text" placeholder="Well go ahead then..." autocomplete="off">
+          <button type="submit" class="type-submit" aria-label="Save thought">→</button>
+        </form>
+      </div>
+    </footer>
+  </div>
+
+  <div id="menuScrim" class="menu-scrim"></div>
+  <aside id="menuDrawer" class="menu-drawer">
+    <div class="menu-wave-edge" aria-hidden="true">
+      <div class="menu-wave-shape">
+        <svg viewBox="0 0 958.738 493.05" width="958.738" height="493.05">
+          <path d="M32.0787 130.111C10.2838 143.219 0.719801 151.908 0 155.474L51.4914 493.05L958.738 354.665L904.64 0C894.513 1.44537 869.503 2.6675 826.657 4.5779C802.15 6.04172 772.377 8.44983 752.846 10.4892C733.315 12.5285 724.3 14.1499 710.565 17.8938C696.831 21.6376 678.921 27.3314 664.965 31.2904C651.009 35.2494 641.301 37.4083 630.928 39.1043C620.555 40.8003 609.841 41.9972 580.269 42.793C550.698 43.5887 503.651 43.4567 477.066 44.5591C444.366 45.915 432.76 47.3548 411.908 55.595C395.366 62.1317 367.962 73.6854 346.695 81.7548C325.427 89.8241 310.74 94.2742 296.715 97.7606C282.689 101.247 269.718 103.695 236.105 105.178C202.493 106.661 149.825 106.961 122.434 107.542C92.9519 108.167 86.1254 108.876 77.8697 111.139C69.8327 113.341 50.9613 118.754 32.0787 130.111Z" fill="#eefcc7"/>
+        </svg>
+      </div>
+    </div>
+    <h2 class="menu-heading">menu stuff</h2>
+    <div class="menu-items">
+      <button id="restartBtn" class="menu-item" type="button">
+        <span>Force Refresh</span>
+        <img src="assets/restart-icon.svg" alt="">
+      </button>
+      <div class="menu-item-group">
+        <button id="toggleTypingBtn" class="menu-item" type="button">
+          <span id="toggleTypingLabel">Enable Typing</span>
+          <img id="toggleTypingIcon" src="assets/keyboard-icon.svg" alt="">
+        </button>
+        <p id="toggleTypingSubtitle" class="menu-item-subtitle">Boring, but functional I guess</p>
+      </div>
+      <div class="menu-item-group">
+        <button class="menu-item" type="button">
+          <span>Mic Settings</span>
+          <img src="assets/gear-icon.svg" alt="">
+        </button>
+        <p id="micSettingsSubtitle" class="menu-item-subtitle">Using [mic name here]</p>
+      </div>
+      <div class="menu-item-group">
+        <button id="createAccountBtn" class="menu-item" type="button">
+          <span id="accountBtnLabel">Create an Account</span>
+          <img id="accountBtnIcon" src="assets/account-icon.svg" alt="">
+        </button>
+        <p id="accountStatus" class="menu-item-subtitle">Keep your thoughts across devices</p>
+      </div>
+    </div>
+  </aside>
+
+  <section id="loginScreen" class="login-screen closed">
+    <img class="login-splat" src="assets/record-splat.svg" alt="" aria-hidden="true">
+
+    <div class="login-topbar">
+      <button id="loginBackBtn" class="icon-btn-plain" aria-label="Back">
+        <img src="assets/arrow-left-icon.svg" alt="">
+      </button>
+    </div>
+
+    <div class="login-content">
+      <h1 class="login-logo">
+        <span class="login-logo-word">word</span>
+        <span class="login-logo-vomit">vomit</span>
+      </h1>
+
+      <form id="loginEmailForm" class="login-form">
+        <input id="loginEmailInput" class="login-input" type="email" placeholder="Email" autocomplete="email" required>
+        <button id="loginEmailSubmitBtn" type="submit" class="login-submit">Send Magic Link</button>
+        <p id="loginStatus" class="login-status hidden"></p>
+      </form>
+
+      <div id="loginCheckEmail" class="login-check-email hidden">
+        <p class="login-check-email-text">We sent a sign-in link to <strong id="loginSentEmail"></strong>. Open it on this device to finish signing in.</p>
+        <button id="loginResendBtn" type="button" class="login-toggle">Resend link</button>
+        <p id="loginCheckEmailStatus" class="login-status hidden"></p>
+      </div>
+
+      <div class="login-divider"><span>or</span></div>
+
+      <button id="appleSignInBtn" type="button" class="login-apple-btn">
+        <svg class="login-apple-icon" viewBox="0 0 384 512" aria-hidden="true"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C60.6 141.2 0 184.8 0 273.5c0 26.2 4.8 53.3 14.4 81.2 12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-57.7-90-57.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>
+        Sign in with Apple
+      </button>
+    </div>
+  </section>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
