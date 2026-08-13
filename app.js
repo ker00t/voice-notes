@@ -1186,7 +1186,7 @@ async function exitTranscribingPhase() {
   recordSplat.classList.remove("active", "expanding");
 }
 
-function stopRecording() {
+async function stopRecording() {
   isRecording = false;
   recordBtn.classList.remove("recording");
   recordBtn.setAttribute("aria-label", "Start recording");
@@ -1198,6 +1198,12 @@ function stopRecording() {
     return;
   }
 
+  // Matches Figma "4 - Spinner Start" ("sound waves and stop button disappear
+  // once recording stops, THEN the slime contracts to form a loading
+  // spinner") — a beat for the waveform/button's own quick fade to actually
+  // read before the splat's much slower contraction starts, rather than both
+  // firing on the same frame.
+  await wait(250);
   enterTranscribingPhase();
 
   mediaRecorder.onstop = async () => {
@@ -1257,6 +1263,7 @@ function stopRecording() {
 }
 
 async function finishFakeRecording() {
+  await wait(250);
   enterTranscribingPhase();
   await wait(500);
 
@@ -1424,44 +1431,61 @@ function pickVibeCheck(chunk) {
 
 // Called after every note is created (see createNote()) AND after cloud sync pulls
 // down new notes (see syncNotesOnSignIn()) — a vibe check is generated and
-// PERSISTED the moment real-note count first lands on a multiple of 10, storing
-// its title/subtitle as-is rather than recomputing them on every render, so once
-// placed it's never touched again — and, now that it's pushed to the cloud (not
-// called through createNote() here, to avoid createNote -> this -> createNote...
-// recursion) exactly like a real note, every other signed-in device converges on
-// this same one rather than each device generating its own competing version.
+// PERSISTED the moment a run of 10 real notes since the last one closes out,
+// storing its title/subtitle as-is rather than recomputing them on every render,
+// so once placed it's never touched again — and, now that it's pushed to the
+// cloud (not called through createNote() here, to avoid createNote -> this ->
+// createNote... recursion) exactly like a real note, every other signed-in
+// device converges on this same one rather than each device generating its own
+// competing version.
 //
-// Catches up on every missing milestone, not just one: a device that only ever
-// *receives* notes via sync — never creating them locally itself — would
-// otherwise never independently notice it just crossed a multiple of 10, and
-// could need to catch up on several milestones in one go the first time it syncs
-// in a whole backlog at once.
+// Walks the actual chronological sequence of every entry (real notes AND
+// existing vibe checks together) rather than comparing counts (real notes so
+// far vs. vibe checks so far) — a previous version did the latter, and it had a
+// real bug: if a vibe check ever got created outside its expected turn (e.g. two
+// calls to this function racing each other before either had saved, both seeing
+// "0 vibe checks yet" and both creating one — createNote() and the sync path
+// below can genuinely run close together) or one was deleted, the two counts
+// permanently drift out of sync, and the milestone math silently stops
+// triggering for good — no error, it just quietly never fires again, which is
+// exactly what got reported (11 real notes since the last vibe check, none
+// showed up). Walking the real sequence instead has nothing to drift: it just
+// looks for an actual run of 10 real notes with no vibe check already sitting
+// right after them, wherever that happens to be, so it's correct regardless of
+// whatever produced the history it's looking at. This also still catches up on
+// every missing gap in one pass, not just the most recent one — a device that
+// only ever *receives* notes via sync would otherwise never independently
+// notice it just crossed a run of 10, and could need to catch up on several at
+// once the first time it syncs in a whole backlog.
 async function maybeCreateVibeCheck() {
   const allEntries = await getAllNotes();
-  const realNotes = allEntries
-    .filter((n) => n.type !== "vibeCheck")
-    .sort((a, b) => b.createdAt - a.createdAt);
-  const existingVibeChecks = allEntries.filter((n) => n.type === "vibeCheck");
+  const chronological = [...allEntries].sort((a, b) => a.createdAt - b.createdAt);
 
-  const milestonesDue = Math.floor(realNotes.length / 10);
+  let sinceLastVibeCheck = [];
+  for (const entry of chronological) {
+    if (entry.type === "vibeCheck") {
+      sinceLastVibeCheck = [];
+      continue;
+    }
+    sinceLastVibeCheck.push(entry);
+    if (sinceLastVibeCheck.length < 10) continue;
 
-  for (let m = existingVibeChecks.length; m < milestonesDue; m++) {
-    // Chunk 0 = the 10 newest real notes, chunk 1 = the next 10 older, and so on —
-    // matches how they read top-to-bottom in the list.
-    const chunk = realNotes.slice(m * 10, m * 10 + 10);
+    // Newest-first, matching what pickVibeCheck (and the old chunk-slicing
+    // version of this function) already expects.
+    const chunk = [...sinceLastVibeCheck].reverse();
     const vibe = pickVibeCheck(chunk);
     const vibeNote = {
-      id: `vibe-${Date.now()}-${m}-${Math.random().toString(36).slice(2, 8)}`,
+      id: `vibe-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       type: "vibeCheck",
-      // Just newer than this chunk's own newest note — sorts directly above this
-      // chunk without reaching up into whatever chunk (or newer notes) comes
-      // before it.
+      // Just newer than this run's own newest note — sorts directly above it
+      // without reaching up into whatever comes after.
       createdAt: chunk[0].createdAt + 1,
       title: vibe.title,
       subtitle: vibe.subtitle,
     };
     await saveNote(vibeNote);
     await pushNoteToCloud(vibeNote);
+    sinceLastVibeCheck = [];
   }
 }
 

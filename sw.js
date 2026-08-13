@@ -1,4 +1,4 @@
-const CACHE_NAME = "word-vomit-v5";
+const CACHE_NAME = "word-vomit-v6";
 
 const APP_SHELL = [
   "./",

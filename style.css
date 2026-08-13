@@ -861,6 +861,15 @@ body {
   pointer-events: none;
   z-index: 1;
   opacity: 0;
+  /* Rebuilt from scratch, following the Figma mocks/annotations on screens 1-7
+     (see .at-splash / .at-vomit / .spinning below for the per-screen notes).
+     One shared transition for ordinary pose-to-pose moves (e.g. splash handing
+     off to "vomit here"); the per-state blocks below layer their own looping
+     `animation` on top for states the annotations call out as needing continuous
+     motion, not just a one-time move — each one is timed to start right as this
+     transition finishes, so the hand-off between "arriving at the pose" and
+     "living in the pose" doesn't visibly jump. */
+  transition: opacity 0.45s var(--ease-standard), transform 0.6s var(--ease-standard);
 }
 
 .record-splat.active {
@@ -870,25 +879,97 @@ body {
 /* Matches Figma "0 - Splash Screen": centered, no rotation or mirroring — the pose
    the app boots into by default (baked into the HTML itself, not applied by JS),
    before settling into whichever of "vomit here" or the recording backdrop is
-   next. */
+   next. The frame's own annotation — "slime should animate in with a 'splat'
+   effect" — is what splat-in below is for: a one-shot entrance the very first
+   time this pose is ever shown (this class is baked into the HTML from the
+   start, never re-added later, so "both" fill mode holding the end state is
+   exactly what's wanted — no separate static rest values needed underneath it).
+   --ease-bounce overshoots past 100% on its own (see its cubic-bezier above), so
+   a plain 2-keyframe animation already reads as a real impact-and-settle without
+   needing hand-authored intermediate steps. */
 .record-splat.at-splash {
-  opacity: 1;
-  transform: translate(-50%, -50%) rotate(0deg);
+  animation: splat-in 0.6s var(--ease-bounce) both;
 }
 
-/* Matches Figma "2 - Start Voice Note". */
+@keyframes splat-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-10deg) scale(0.5);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(0deg) scale(1);
+  }
+}
+
+/* Matches Figma "2 - Start Voice Note" — its own annotation: "slime should
+   subtly wobble, move around, and change shape while waiting for the recording
+   to start and finish." The static transform below is both the transition
+   target (so arriving here from splash/recording still animates smoothly) and
+   vomit-wobble's own 0%/100% pose, so there's no jump at either end of the loop.
+   animation-delay matches the base transition's own duration, so the "arriving"
+   move plays out first and the idle loop only takes over once it's actually
+   settled into place — starting the loop immediately would cut the arrival
+   transition short and make it look like a hard snap into a wobble instead of a
+   landing. Real path morphing isn't practical here, but a small independent
+   rotate/scale/position drift on the same one shape reads as "wobbling and
+   changing shape" close enough to sell it. */
 .record-splat.at-vomit {
   opacity: 1;
   transform: translate(-50%, -50%) rotate(-39deg) scaleY(-1);
+  animation: vomit-wobble 6s var(--ease-standard) 0.6s infinite;
 }
 
-/* Matches Figma "5 - Spinner Middle": once recording stops, the splat shrinks to
-   a small centered blob as the loading indicator for the transcribing phase,
-   instead of a plain circular spinner. Static pose, no spin — see the "start
-   over" note at the top of the opening-sequence rules in this file. */
-/* 40vh / 110vh (the base width above) — shrinks via scale() instead of width. */
+@keyframes vomit-wobble {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) rotate(-39deg) scaleY(-1) scale(1, 1);
+  }
+  22% {
+    transform: translate(-50.8%, -49.3%) rotate(-34deg) scaleY(-1) scale(1.02, 0.98);
+  }
+  48% {
+    transform: translate(-49.4%, -50.6%) rotate(-43deg) scaleY(-1) scale(0.98, 1.03);
+  }
+  74% {
+    transform: translate(-49.7%, -49.6%) rotate(-37deg) scaleY(-1) scale(1.015, 0.99);
+  }
+}
+
+/* Matches Figma "4 - Spinner Start" / "5 - Spinner Middle": once recording
+   stops, the splat shrinks to a small centered blob and spins continuously as
+   the loading indicator for the transcribing phase, instead of a plain
+   circular spinner — "4"'s annotation is the contraction into this pose
+   (app.js staggers that after the waveform/button fade — see stopRecording),
+   "5"'s is "rotate like a spinner, the slime should morph as if it were a real
+   liquid" for what happens once it's here. Real liquid deformation isn't
+   practical in CSS, but rotating while the scale itself pulses non-uniformly
+   (rounder at 0°/180°, flatter/wider at 90°/270°) reads as the same shape
+   continuously reforming as it spins, not just a rigid disc turning. The
+   static transform is the transition's contraction target AND the loop's
+   0%/100% pose, same delay pattern as .at-vomit above and for the same reason.
+   40vh / 110vh (the base width above) — shrinks via scale() instead of width. */
 .record-splat.spinning {
-  transform: translate(-50%, -50%) rotate(0deg) scaleX(-1) scale(0.3636);
+  transform: translate(-50%, -50%) rotate(0deg) scaleX(-1) scale(0.3636, 0.3636);
+  animation: splat-spin-morph 2.4s linear 0.6s infinite;
+}
+
+@keyframes splat-spin-morph {
+  0% {
+    transform: translate(-50%, -50%) rotate(0deg) scaleX(-1) scale(0.3636, 0.3636);
+  }
+  25% {
+    transform: translate(-50%, -50%) rotate(90deg) scaleX(-1) scale(0.4, 0.33);
+  }
+  50% {
+    transform: translate(-50%, -50%) rotate(180deg) scaleX(-1) scale(0.3636, 0.3636);
+  }
+  75% {
+    transform: translate(-50%, -50%) rotate(270deg) scaleX(-1) scale(0.33, 0.4);
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(360deg) scaleX(-1) scale(0.3636, 0.3636);
+  }
 }
 
 /* Matches Figma "6 - Spinner End" ("slime should expand to fill the whole screen
@@ -1654,6 +1735,26 @@ body {
    entirely tends to feel broken rather than accessible. */
 @media (prefers-reduced-motion: reduce) {
   .bg-blob {
+    animation: none;
+  }
+
+  /* The one-shot entrance still plays (a single 0.6s move isn't the kind of
+     large ambient motion this media query is for), just without the bounce
+     overshoot — lands directly on the same rest pose the animation's own "to"
+     keyframe would have held anyway. */
+  .record-splat.at-splash {
+    animation: none;
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(0deg) scale(1);
+  }
+
+  /* Both of these are the genuinely continuous, indefinitely-looping motion
+     this media query exists for — .at-vomit's wobble and .spinning's morph.
+     Each still holds its real static pose (declared alongside its animation
+     above), so removing the animation here just stops the loop instead of
+     also losing where the shape is supposed to be. */
+  .record-splat.at-vomit,
+  .record-splat.spinning {
     animation: none;
   }
 
