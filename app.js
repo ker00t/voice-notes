@@ -1403,10 +1403,13 @@ const VIBE_CHECKS = {
   ],
 };
 
-// Reads the 10 notes just rendered above this point — mostly-silent/error notes
-// win outright (there's no real tone to read there), otherwise the bucket with the
-// most keyword hits across their transcripts wins, falling back to "existential"
-// (this app's whole default personality) when nothing matches.
+// The fallback path — used only when fetchAiVibeCheck() (below) can't reach
+// Claude for a real, tone-read caption. A crude keyword-bucket match off a fixed
+// pool of pre-written pairs, so a vibe check still always appears even offline
+// or if the AI request fails: mostly-silent/error notes win outright (there's no
+// real tone to read there), otherwise the bucket with the most keyword hits
+// across their transcripts wins, falling back to "existential" (this app's whole
+// default personality) when nothing matches.
 function pickVibeCheck(chunk) {
   const quietCount = chunk.filter((n) => n.issue === "inaudible" || n.issue === "blank" || n.issue === "empty_text").length;
   let bucket = "existential";
@@ -1427,6 +1430,31 @@ function pickVibeCheck(chunk) {
 
   const pool = VIBE_CHECKS[bucket];
   return pool[Math.floor(Math.random() * pool.length)];
+}
+
+// The real thing — sends this run's actual transcripts to Claude (see
+// api/vibe-check.js) to write a title/subtitle that's actually read the notes,
+// rather than picking one of a handful of pre-written pairs off a keyword match.
+// Off-device by necessity (Whisper only transcribes, it can't write copy), and
+// never a hard dependency: returns null on any failure — offline, a slow
+// network, no API key configured yet, a malformed response — so the caller can
+// fall back to pickVibeCheck() and a vibe check still always appears.
+async function fetchAiVibeCheck(chunk) {
+  try {
+    const res = await fetch("/api/vibe-check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ transcripts: chunk.map((n) => n.transcript) }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!Array.isArray(data.title) || !data.title.length || typeof data.subtitle !== "string" || !data.subtitle) {
+      return null;
+    }
+    return { title: data.title, subtitle: data.subtitle };
+  } catch {
+    return null;
+  }
 }
 
 // Called after every note is created (see createNote()) AND after cloud sync pulls
@@ -1473,7 +1501,7 @@ async function maybeCreateVibeCheck() {
     // Newest-first, matching what pickVibeCheck (and the old chunk-slicing
     // version of this function) already expects.
     const chunk = [...sinceLastVibeCheck].reverse();
-    const vibe = pickVibeCheck(chunk);
+    const vibe = (await fetchAiVibeCheck(chunk)) || pickVibeCheck(chunk);
     const vibeNote = {
       id: `vibe-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       type: "vibeCheck",
